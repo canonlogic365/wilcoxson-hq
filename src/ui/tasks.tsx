@@ -32,25 +32,46 @@ export function Tasks() {
 
   return (
     <section className="tasks">
-      <header className="chat-head"><h1>Family board</h1></header>
+      <header className="chat-head">
+        <h1>Family board</h1>
+      </header>
       <form className="task-form" onSubmit={onSubmit}>
-        <label className="sr" htmlFor="task-title">New task</label>
-        <input id="task-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a chore" required />
+        <label className="sr" htmlFor="task-title">
+          New task
+        </label>
+        <input
+          id="task-title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Add a chore"
+          required
+        />
         <select aria-label="Assignee" value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
           <option value="">Anyone</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
+          {people.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.displayName}
+            </option>
+          ))}
         </select>
         <input aria-label="Due date" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
-        <button className="btn primary" type="submit">Add</button>
+        <button className="btn primary" type="submit">
+          Add
+        </button>
       </form>
       {error ? <p className="error">{error}</p> : null}
       <div className="board">
         {columns.map((column) => (
           <div key={column.id} className="column" data-column={column.id}>
-            <h2>{column.label}</h2>
-            {state.tasks.filter((task) => task.status === column.id).sort((a, b) => a.position - b.position).map((task, index) => (
-              <TaskCard key={task.id} task={task} index={index} people={people} />
-            ))}
+            <h2>
+              {column.label} <small>{state.tasks.filter((t) => t.status === column.id).length}</small>
+            </h2>
+            {state.tasks
+              .filter((task) => task.status === column.id)
+              .sort((a, b) => a.position - b.position)
+              .map((task, index) => (
+                <TaskCard key={task.id} task={task} index={index} people={people} />
+              ))}
           </div>
         ))}
       </div>
@@ -58,7 +79,15 @@ export function Tasks() {
   );
 }
 
-function TaskCard({ task, index, people }: { task: Task; index: number; people: { id: string; displayName: string }[] }) {
+function TaskCard({
+  task,
+  index,
+  people,
+}: {
+  task: Task;
+  index: number;
+  people: { id: string; displayName: string }[];
+}) {
   const store = useStore();
   function onPointerDown(_event: PointerEvent<HTMLButtonElement>) {
     const up = (ev: globalThis.PointerEvent) => {
@@ -75,16 +104,28 @@ function TaskCard({ task, index, people }: { task: Task; index: number; people: 
   const assignee = people.find((person) => person.id === task.assigneeId);
   return (
     <article className="card task-card">
-      <button className="handle" type="button" data-drag aria-label="Drag task" onPointerDown={onPointerDown}>⋮⋮</button>
+      <button className="handle" type="button" data-drag aria-label="Drag task" onPointerDown={onPointerDown}>
+        ⋮⋮
+      </button>
       <h3>{task.title}</h3>
-      <p>{assignee ? assignee.displayName : "Anyone"} · {formatDue(task.dueOn)}</p>
-      <label className="sr" htmlFor={`move-${task.id}`}>Move</label>
-      <select id={`move-${task.id}`} value={task.status} onChange={(event) => void store.moveTask(task.id, event.target.value as TaskStatus, 0)}>
+      <p>
+        {assignee ? assignee.displayName : "Anyone"} · {formatDue(task.dueOn)}
+      </p>
+      <label className="sr" htmlFor={`move-${task.id}`}>
+        Move
+      </label>
+      <select
+        id={`move-${task.id}`}
+        value={task.status}
+        onChange={(event) => void store.moveTask(task.id, event.target.value as TaskStatus, 0)}
+      >
         <option value="todo">To do</option>
         <option value="doing">Doing</option>
         <option value="done">Done</option>
       </select>
-      <button className="btn" type="button" onClick={() => void store.deleteTask(task.id)}>Remove</button>
+      <button className="btn" type="button" onClick={() => void store.deleteTask(task.id)}>
+        Remove
+      </button>
     </article>
   );
 }
