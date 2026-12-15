@@ -32,6 +32,7 @@ export function Shell({ route }: { route: Route }) {
     <div className="app">
       <header className="topbar">
         <Logo />
+        <SectionNav className="desk-nav" page={page} />
         <span className="top-room">{page === "chat" ? currentRoomName(state.rooms, state.activeRoomId, state.profiles, state.me?.id) : page}</span>
       </header>
       {state.mode === "demo" ? <p className="banner">{state.demoReason}</p> : null}
@@ -63,12 +64,7 @@ export function Shell({ route }: { route: Route }) {
           </ul>
         </aside>
       </div>
-      <nav className="tabbar" aria-label="Sections">
-        <a href="#/chat" aria-current={page === "chat" ? "page" : undefined}>Chat</a>
-        <a href="#/tasks" aria-current={page === "tasks" ? "page" : undefined}>Tasks</a>
-        <a href="#/people" aria-current={page === "people" ? "page" : undefined}>People</a>
-        <a href="#/settings" aria-current={page === "settings" ? "page" : undefined}>You</a>
-      </nav>
+      <SectionNav className="tabbar" page={page} />
       <div className="toasts" aria-live="polite">
         {state.toasts.map((toast) => (
           <button key={toast.id} type="button" onClick={() => { if (toast.roomId) location.hash = `#/chat/${toast.roomId}`; store.dismissToast(toast.id); }}>
@@ -79,6 +75,17 @@ export function Shell({ route }: { route: Route }) {
       </div>
       <Confetti burst={state.burst} />
     </div>
+  );
+}
+
+function SectionNav({ className, page }: { className: string; page: string }) {
+  return (
+    <nav className={className} aria-label="Sections">
+      <a href="#/chat" aria-current={page === "chat" ? "page" : undefined}>Chat</a>
+      <a href="#/tasks" aria-current={page === "tasks" ? "page" : undefined}>Tasks</a>
+      <a href="#/people" aria-current={page === "people" ? "page" : undefined}>People</a>
+      <a href="#/settings" aria-current={page === "settings" ? "page" : undefined}>You</a>
+    </nav>
   );
 }
 

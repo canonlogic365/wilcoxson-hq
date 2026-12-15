@@ -72,6 +72,7 @@ a:not(.btn) { color: var(--teal); }
 
 .app { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 .topbar, .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; flex: none; }
+.chat-head p { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .topbar, .tabbar, .composer {
   background: var(--scrim);
   backdrop-filter: blur(14px);
@@ -191,6 +192,7 @@ input, textarea, select {
 }
 .tabbar a { text-align: center; text-decoration: none; color: var(--muted); padding: 8px 0; border-radius: 12px; transition: background var(--move) ease, color var(--move) ease; }
 .tabbar a[aria-current="page"] { color: var(--ink); background: rgba(59, 130, 246, 0.22); font-weight: 700; }
+.desk-nav { display: none; }
 
 .board { display: flex; flex-direction: column; gap: 12px; padding: 0 0 24px; }
 .column { background: var(--bg-2); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
@@ -228,6 +230,25 @@ input, textarea, select {
 
 @media (min-width: 900px) {
   .tabbar, .chips { display: none; }
+  .desk-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .desk-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 650;
+    padding: 8px 14px;
+    border-radius: 999px;
+    transition: background var(--move) ease, color var(--move) ease;
+  }
+  .desk-nav a[aria-current="page"] {
+    color: white;
+    background: var(--accent);
+  }
+  .top-room { display: none; }
   .rail, .sider { display: flex; flex-direction: column; gap: 8px; width: 240px; padding: 12px; overflow: auto; background: var(--scrim); }
   .sider { width: 200px; }
   .rail .chip { justify-content: space-between; }

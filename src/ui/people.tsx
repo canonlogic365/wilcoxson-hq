@@ -31,7 +31,10 @@ export function People() {
   return (
     <section className="people">
       <header className="chat-head">
-        <h1>Family</h1>
+        <div>
+          <h1>People</h1>
+          <p>Everyone in the family</p>
+        </div>
         <button className="btn primary" type="button" onClick={() => void invite()}>Invite</button>
       </header>
       <p>Any adult can invite or remove someone. The owner stays.</p>
