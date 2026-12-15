@@ -7,9 +7,10 @@ export function Logo({ large = false }: { large?: boolean }) {
     <span className={large ? "brand brand-large" : "brand"}>
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 48 48">
-          <path d="M8 22 L24 8 L40 22 V40 H8 Z" fill="none" stroke="currentColor" strokeWidth="2.4" />
-          <rect x="20" y="28" width="8" height="12" fill="currentColor" />
-          <rect x="14" y="18" width="7" height="6" fill="#e0a11b" />
+          <rect x="4" y="4" width="40" height="40" rx="12" fill="#0b1f44" />
+          <path d="M10 30 C16 22 22 34 28 24 C32 18 36 22 40 18" fill="none" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" />
+          <path d="M14 18 L24 10 L34 18 V34 H14 Z" fill="#3b82f6" />
+          <rect x="21" y="24" width="6" height="10" fill="#eff6ff" />
         </svg>
       </span>
       <span>
@@ -80,6 +81,7 @@ export function Confetti({ burst }: { burst: number }) {
   useEffect(() => {
     if (!burst) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.documentElement.dataset.motion === "reduce") return;
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;

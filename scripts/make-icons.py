@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the Wilcoxson HQ porch icon. Uses only the Python standard library."""
+"""Draw the Wilcoxson HQ navy icon. Uses only the Python standard library."""
 
 import struct
 import zlib
@@ -24,11 +24,10 @@ def write_png(path: Path, size: int, pixels: bytearray) -> None:
 
 def draw(size: int) -> bytearray:
     px = bytearray(size * size * 4)
-    night = (36, 23, 56, 255)
-    coral = (226, 75, 59, 255)
-    cream = (255, 246, 232, 255)
-    gold = (255, 198, 87, 255)
-    door = (120, 42, 48, 255)
+    navy = (7, 20, 40, 255)
+    blue = (37, 99, 235, 255)
+    sky = (96, 165, 250, 255)
+    white = (244, 248, 255, 255)
 
     def setp(x: int, y: int, color: tuple[int, int, int, int]) -> None:
         if 0 <= x < size and 0 <= y < size:
@@ -37,37 +36,33 @@ def draw(size: int) -> bytearray:
 
     for y in range(size):
         for x in range(size):
-            setp(x, y, night)
+            setp(x, y, navy)
 
     def rect(x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int, int]) -> None:
         for y in range(y0, y1):
             for x in range(x0, x1):
                 setp(x, y, color)
 
-    def circle(cx: float, cy: float, r: float, color: tuple[int, int, int, int]) -> None:
-        r2 = r * r
-        for y in range(int(cy - r) - 1, int(cy + r) + 2):
-            for x in range(int(cx - r) - 1, int(cx + r) + 2):
-                if (x - cx) ** 2 + (y - cy) ** 2 <= r2:
-                    setp(x, y, color)
-
-    circle(size * 0.73, size * 0.28, size * 0.075, gold)
-    roof_top = int(size * 0.30)
-    roof_bot = int(size * 0.50)
-    left = size * 0.16
-    right = size * 0.84
+    # Keep the mark inside the maskable safe zone.
+    house_top = int(size * 0.34)
+    house_bot = int(size * 0.72)
+    left = int(size * 0.30)
+    right = int(size * 0.70)
     mid = size / 2
-    for y in range(roof_top, roof_bot):
-        t = (y - roof_top) / max(1, (roof_bot - roof_top))
-        x0 = int(mid - t * (mid - left))
-        x1 = int(mid + t * (right - mid))
+    roof_top = int(size * 0.22)
+    for y in range(roof_top, house_top + 2):
+        t = (y - roof_top) / max(1, (house_top - roof_top))
+        x0 = int(mid - t * (mid - left + size * 0.04))
+        x1 = int(mid + t * (right + size * 0.04 - mid))
         for x in range(x0, x1):
-            setp(x, y, coral)
-    rect(int(size * 0.24), int(size * 0.48), int(size * 0.76), int(size * 0.80), cream)
-    rect(int(size * 0.30), int(size * 0.56), int(size * 0.42), int(size * 0.68), gold)
-    rect(int(size * 0.58), int(size * 0.56), int(size * 0.70), int(size * 0.68), gold)
-    rect(int(size * 0.46), int(size * 0.60), int(size * 0.56), int(size * 0.80), door)
-    circle(size * 0.50, size * 0.42, size * 0.018, gold)
+            setp(x, y, sky)
+    rect(left, house_top, right, house_bot, blue)
+    rect(int(size * 0.44), int(size * 0.52), int(size * 0.56), house_bot, white)
+    wave_y = int(size * 0.8)
+    for x in range(int(size * 0.22), int(size * 0.78)):
+        y = int(wave_y + (size * 0.03) * __import__("math").sin(x / (size * 0.08)))
+        for thickness in range(max(2, size // 48)):
+            setp(x, y + thickness, sky)
     return px
 
 

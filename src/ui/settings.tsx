@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { PALETTE } from "../../supabase/functions/_shared/policy";
+import { soundsMuted, setSoundsMuted } from "../lib/sound";
+import { normalizeTheme } from "../lib/theme";
 import type { ThemeName } from "../store/types";
 import { useAppState, useStore } from "./useStore";
 
 const themes: { id: ThemeName; label: string }[] = [
-  { id: "soft", label: "Soft" },
+  { id: "dark", label: "Dark Navy" },
   { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "aurora", label: "Aurora" },
 ];
 
 export function Settings() {
@@ -21,6 +21,8 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [target, setTarget] = useState(me?.id ?? "");
+  const [muted, setMuted] = useState(soundsMuted());
+  const theme = normalizeTheme(me?.theme);
   if (!me) return null;
   const people = state.profiles.filter((profile) => !profile.removedAt && profile.role !== "hq");
   async function save(event: FormEvent) {
@@ -39,10 +41,13 @@ export function Settings() {
       <header className="chat-head"><h1>You</h1></header>
       <h2>Theme</h2>
       <div className="tools">
-        {themes.map((theme) => (
-          <button key={theme.id} className={me.theme === theme.id ? "btn on" : "btn"} type="button" onClick={() => void store.setTheme(theme.id)}>{theme.label}</button>
+        {themes.map((option) => (
+          <button key={option.id} className={theme === option.id ? "btn on" : "btn"} type="button" onClick={() => void store.setTheme(option.id)}>{option.label}</button>
         ))}
       </div>
+      <h2>Sounds</h2>
+      <button className="btn" type="button" onClick={() => { const next = !muted; setMuted(next); setSoundsMuted(next); }}>{muted ? "Unmute sounds" : "Mute sounds"}</button>
+      <p>{muted ? "Sounds are off on this device." : "A short tone plays when a message is sent or arrives. Sounds are on."}</p>
       <form className="stack" onSubmit={save}>
         <label>Name<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} /></label>

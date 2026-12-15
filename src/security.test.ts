@@ -19,6 +19,7 @@ describe("database rules", () => {
   });
 
   it("protects the owner, invites, the cap, and 90-day cleanup", () => {
+    expect(sql).toContain("check (username is null or username ~ '^[a-z0-9_]{3,20}$' or (role = 'hq' and username = 'hq')),");
     expect(sql).toContain("The owner cannot be removed");
     expect(sql).toContain("Wilcoxson HQ is invite only");
     expect(sql).toContain("interval '7 days'");
