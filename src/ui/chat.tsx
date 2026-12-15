@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HQ_PROFILE_ID, REACTION_EMOJIS, STICKER_IDS, isDisplayableMediaUrl } from "../../supabase/functions/_shared/policy";
 import { formatDay, formatTime, roomLabel, snippet } from "../lib/format";
+import { playSend } from "../lib/sound";
 import type { Message, Profile } from "../store/types";
 import { Avatar, DemoGif, Sticker } from "./bits";
 import { useAppState, useStore } from "./useStore";
@@ -28,6 +29,7 @@ export function Chat() {
     setError(null);
     try {
       await store.sendMessage({ roomId: room.id, body, kind, replyTo, gifUrl: extra?.gifUrl, file: extra?.file });
+      playSend();
       setText("");
       setReplyTo(null);
       setShout(false);
@@ -59,10 +61,12 @@ export function Chat() {
           const previous = messages[index - 1];
           const showDay = !previous || formatDay(previous.createdAt) !== formatDay(message.createdAt);
           const sender = state.profiles.find((profile) => profile.id === message.senderId);
+          const next = messages[index + 1];
+          const tail = !next || next.senderId !== message.senderId || formatDay(next.createdAt) !== formatDay(message.createdAt);
           return (
-            <div key={message.id}>
+            <div key={message.id} className="msg-in">
               {showDay ? <p className="day">{formatDay(message.createdAt)}</p> : null}
-              <MessageView message={message} sender={sender} mine={message.senderId === state.me?.id} onReply={() => setReplyTo(message.id)} />
+              <MessageView message={message} sender={sender} mine={message.senderId === state.me?.id} tail={tail} onReply={() => setReplyTo(message.id)} />
             </div>
           );
         })}
@@ -87,7 +91,10 @@ export function Chat() {
           <button className="btn" type="button" onClick={() => setPanel(panel === "gifs" ? null : "gifs")}>GIFs</button>
           <label className="btn">Photo<input className="sr" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) void send("photo", "", { file }); event.target.value = ""; }} /></label>
           <VoiceButton onFile={(file) => void send("voice", "", { file })} />
-          <button className="btn primary" type="submit">Send</button>
+          <button className="btn primary send-btn" type="submit" aria-label="Send">
+            <span>Send</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 L21 3 L14 21 L11 13 Z" /></svg>
+          </button>
         </div>
       </form>
       {hqOpen ? <HqSheet onClose={() => setHqOpen(false)} /> : null}
@@ -95,7 +102,7 @@ export function Chat() {
   );
 }
 
-function MessageView({ message, sender, mine, onReply }: { message: Message; sender?: Profile; mine: boolean; onReply: () => void }) {
+function MessageView({ message, sender, mine, tail, onReply }: { message: Message; sender?: Profile; mine: boolean; tail: boolean; onReply: () => void }) {
   const store = useStore();
   const state = useAppState();
   const [reacting, setReacting] = useState(false);
@@ -103,7 +110,7 @@ function MessageView({ message, sender, mine, onReply }: { message: Message; sen
   const grouped = state.reactions.filter((item) => item.messageId === message.id);
   const mediaOk = isDisplayableMediaUrl(message.mediaUrl) || isDisplayableMediaUrl(message.gifUrl);
   return (
-    <article className={mine ? "bubble mine" : message.senderId.endsWith("0001") || sender?.role === "hq" ? "bubble hq" : "bubble"} style={{ borderColor: sender?.color }}>
+    <article className={`${mine ? "bubble mine" : sender?.role === "hq" ? "bubble hq" : "bubble"}${tail ? " tail" : " grouped"}`}>
       {!mine && sender ? <header><Avatar profile={sender} online={state.onlineIds.includes(sender.id)} size={32} /><strong style={{ color: sender.color }}>{sender.displayName}</strong></header> : null}
       {reply ? <p className="quote">{snippet(reply)}</p> : null}
       {message.kind === "shout" ? <p className="shout">{message.body}</p> : null}

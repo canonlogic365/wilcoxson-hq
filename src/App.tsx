@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isDemoConfig, probeBackend, readConfig, wantsDemo } from "./config";
+import { normalizeTheme, themeColor } from "./lib/theme";
 import { createDemoStore } from "./store/demo";
 import { createLiveStore } from "./store/live";
 import type { HubStore } from "./store/types";
@@ -82,10 +83,9 @@ function Root() {
   const store = useStore();
   const route = useRoute();
   useEffect(() => {
-    const theme = state.me?.theme ?? "soft";
+    const theme = normalizeTheme(state.me?.theme);
     document.documentElement.dataset.theme = theme;
-    const colors: Record<string, string> = { light: "#f7f4ee", dark: "#14110e", soft: "#efe4d4", aurora: "#0c1024" };
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colors[theme] ?? "#efe4d4");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor(theme));
   }, [state.me?.theme]);
   useEffect(() => {
     if (route.name === "chat" && route.roomId) store.setActiveRoom(route.roomId);

@@ -79,7 +79,7 @@ export async function createHuman(
       display_name: account.displayName,
       color,
       role,
-      theme: "soft",
+      theme: "dark",
       recovery_email: account.recoveryEmail,
     });
     if (profileError) {

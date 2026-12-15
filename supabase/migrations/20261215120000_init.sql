@@ -36,7 +36,7 @@ create table if not exists public.profiles (
   removed_at timestamptz,
   check (char_length(display_name) between 1 and 40),
   check (color ~ '^#[0-9a-f]{6}$'),
-  check (username is null or username ~ '^[a-z0-9_]{3,20}$'),
+  check (username is null or username ~ '^[a-z0-9_]{3,20}$' or (role = 'hq' and username = 'hq')),
   check (role = 'hq' or username <> 'hq'),
   check (recovery_email is null or recovery_email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
   check (recovery_email is null or recovery_email !~ '@members\.wilcoxson\.hq$')

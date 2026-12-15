@@ -1,6 +1,7 @@
 import { FunctionsHttpError, createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AppConfig } from "../config";
 import { snippet, uid } from "../lib/format";
+import { normalizeTheme } from "../lib/theme";
 import {
   HQ_PROFILE_ID,
   MONTHLY_CAP_USD,
@@ -28,7 +29,6 @@ import type {
   Room,
   Task,
   TaskStatus,
-  ThemeName,
   Usage,
 } from "./types";
 
@@ -274,7 +274,7 @@ export function createLiveStore(config: AppConfig): HubStore {
       avatarUrl: avatarPath ? await signMedia(avatarPath, "avatars") : null,
       recoveryEmail: typeof row.recovery_email === "string" ? row.recovery_email : null,
       role: row.role === "owner" || row.role === "hq" ? row.role : "member",
-      theme: asTheme(String(row.theme ?? "soft")),
+      theme: normalizeTheme(typeof row.theme === "string" ? row.theme : "dark"),
       removedAt: typeof row.removed_at === "string" ? row.removed_at : null,
     };
   }
@@ -696,10 +696,6 @@ function mapUsage(row: Row): Usage {
     capUsd: Number(row.cap_usd ?? MONTHLY_CAP_USD),
     calls: Number(row.calls ?? 0),
   };
-}
-
-function asTheme(value: string): ThemeName {
-  return value === "light" || value === "dark" || value === "aurora" || value === "soft" ? value : "soft";
 }
 
 function asKind(value: string): MessageKind {

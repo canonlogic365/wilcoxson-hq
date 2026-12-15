@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Route } from "../App";
 import { roomLabel } from "../lib/format";
 import type { Profile, Room } from "../store/types";
@@ -6,6 +6,7 @@ import { Chat } from "./chat";
 import { People } from "./people";
 import { Settings } from "./settings";
 import { Tasks } from "./tasks";
+import { playReceive } from "../lib/sound";
 import { Confetti, Logo } from "./bits";
 import { useAppState, useStore } from "./useStore";
 
@@ -13,6 +14,15 @@ export function Shell({ route }: { route: Route }) {
   const state = useAppState();
   const store = useStore();
   const page = route.name === "tasks" || route.name === "people" || route.name === "settings" ? route.name : "chat";
+  const heard = useRef(false);
+  useEffect(() => {
+    if (!heard.current) {
+      heard.current = true;
+      return;
+    }
+    const latest = state.messages[state.messages.length - 1];
+    if (latest && latest.senderId !== state.me?.id) playReceive();
+  }, [state.messages, state.me?.id]);
   useEffect(() => {
     if (!state.notice && !state.error) return;
     const timer = window.setTimeout(() => store.clearError(), 6000);
@@ -38,7 +48,7 @@ export function Shell({ route }: { route: Route }) {
           ))}
           <RoomForm />
         </aside>
-        <main className="stage">
+        <main key={page} className="stage page">
           {page === "chat" ? <Chat /> : null}
           {page === "tasks" ? <Tasks /> : null}
           {page === "people" ? <People /> : null}

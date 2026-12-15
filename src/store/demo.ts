@@ -87,12 +87,12 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
   const photo = picnicSvg();
   const voice = chimeWav();
   const profiles: Profile[] = [
-    person(morgan, "morgan", "Morgan Wilcoxson", PALETTE[0], "owner", "soft", "morgan@example.com"),
-    person(june, "june", "June Harlan", PALETTE[1], "member", "soft", "june@example.com"),
-    person(cal, "cal", "Cal Harlan", PALETTE[2], "member", "soft", null),
-    person(priya, "priya", "Priya Shah", PALETTE[3], "member", "soft", null),
-    person(ben, "ben", "Ben Wilcoxson", PALETTE[4], "member", "soft", null),
-    person(HQ_PROFILE_ID, "hq", "HQ", "#e0a11b", "hq", "aurora", null),
+    person(morgan, "morgan", "Morgan Wilcoxson", PALETTE[0], "owner", "dark", "morgan@example.com"),
+    person(june, "june", "June Harlan", PALETTE[1], "member", "dark", "june@example.com"),
+    person(cal, "cal", "Cal Harlan", PALETTE[2], "member", "dark", null),
+    person(priya, "priya", "Priya Shah", PALETTE[3], "member", "dark", null),
+    person(ben, "ben", "Ben Wilcoxson", PALETTE[4], "member", "dark", null),
+    person(HQ_PROFILE_ID, "hq", "HQ", "#3b82f6", "hq", "dark", null),
   ];
   const rooms: Room[] = [
     { id: family, name: "Family", kind: "family", dmKey: null, createdAt: ago(clock, 400) },
@@ -234,7 +234,7 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
         account.displayName,
         PALETTE[state.profiles.filter((item) => item.role !== "hq").length % PALETTE.length],
         "member",
-        "soft",
+        "dark",
         account.recoveryEmail,
       );
       emitter.patch({

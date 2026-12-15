@@ -1,4 +1,4 @@
-export type ThemeName = "light" | "dark" | "soft" | "aurora";
+export type ThemeName = "dark" | "light";
 export type MessageKind = "text" | "shout" | "sticker" | "gif" | "photo" | "voice" | "system";
 export type TaskStatus = "todo" | "doing" | "done";
 export type HqAction = "mention" | "summarize" | "tasks" | "plan" | "joke" | "trivia" | "ask";
