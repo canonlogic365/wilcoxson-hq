@@ -165,4 +165,28 @@ On the welcome screen there is a short guide for iPhone, Android, and Fire table
 - **No email is saved** on a reset means the owner sets a new password from Settings.
 - **GIFs say they aren't connected** means the Giphy or Tenor secret is missing. Redeploy is not required after `secrets set`, but give it a minute.
 
-HQ reads every room, including direct messages. That is on purpose so it can summarize and plan. The $10 cap is counted from token prices for the grok-4.3 model ($1.25 per million input tokens and $2.50 per million output tokens). If xAI changes prices, update the numbers at the top of `supabase/functions/_shared/policy.ts`.
+HQ answers only when someone writes @HQ. It reads the rooms it has joined. Any adult can remove HQ from a room, or add it back, from the room header. The $10 cap is counted from token prices for the grok-4.3 model ($1.25 per million input tokens and $2.50 per million output tokens). If xAI changes prices, update the numbers at the top of `supabase/functions/_shared/policy.ts`. If the xAI key is missing, HQ says it is not hooked up yet instead of failing silently.
+
+## Already running? Add the HQ assistant
+
+If the first SQL file is already in your project, do this once:
+
+1. Open **SQL Editor**, new query.
+2. Paste `supabase/migrations/20261216120000_hq_assistant.sql` and run it.
+3. A warning about `pg_cron` means reminders will not fire on a timer until that extension is on. The chat half still works.
+4. Deploy the updated functions:
+
+```
+npx supabase functions deploy hq
+npx supabase functions deploy hq-catchup
+```
+
+You do not need a new secret. HQ still uses `XAI_API_KEY`.
+
+What this adds:
+
+- HQ joins every room. Adults can take it out of a room.
+- "@HQ what did I miss" summarizes that room. After 8 hours away, a catch-up card appears once and can be dismissed.
+- Planning posts a note, a checklist people can tick, and tasks when a person is named.
+- "@HQ remind us ..." posts in the room and sends a push when the time comes. The reminder check runs every minute. Push still uses the same alert job as chat. If you skipped the optional vault secrets in step 7, the chat reminder still appears and push waits until those secrets exist.
+- Adults can mark a member account as a kid. Other adults can see what that account asked HQ, under Settings. Nothing is kept longer than 90 days.

@@ -49,6 +49,13 @@ describe("demo porch", () => {
     await store.moveTask(task.id, "done", 0);
     expect(store.getSnapshot().tasks.find((item) => item.id === task.id)?.status).toBe("done");
 
+    await store.sendMessage({ roomId: store.getSnapshot().activeRoomId!, body: "@HQ plan dinner june brings salad", kind: "text" });
+    expect(store.getSnapshot().plans.length).toBeGreaterThan(1);
+    expect(store.getSnapshot().tasks.some((task) => task.assigneeId === store.getSnapshot().profiles.find((profile) => profile.username === "june")?.id)).toBe(true);
+    await store.setHqInRoom(store.getSnapshot().activeRoomId!, false);
+    await store.sendMessage({ roomId: store.getSnapshot().activeRoomId!, body: "@HQ hello", kind: "text" });
+    expect(store.getSnapshot().messages.at(-1)?.body).toMatch(/not in this room/);
+    await store.setHqInRoom(store.getSnapshot().activeRoomId!, true);
     await store.askHq("joke");
     expect(store.getSnapshot().messages.at(-1)?.senderId).not.toBe(me?.id);
     store.previewCap(true);

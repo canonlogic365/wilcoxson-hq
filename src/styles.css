@@ -86,7 +86,11 @@ a:not(.btn) { color: var(--teal); }
 .brand-large .brand-mark, .brand-large .brand-mark svg { width: 56px; height: 56px; }
 .top-room { color: var(--muted); text-transform: capitalize; }
 
-.banner, .notice, .error { margin: 0 16px 8px; padding: 10px 12px; border-radius: 12px; }
+.banner, .notice, .error, .catchup { margin: 0 16px 8px; padding: 10px 12px; border-radius: 12px; }
+.catchup { background: #1e3a8a; color: #f8fbff; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.catchup .btn { background: white; color: #0b1f44; }
+.plan-card label { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.plan-card input { width: auto; }
 .banner { background: #1e3a8a; color: #eff6ff; }
 html[data-theme="light"] .banner { background: #dbeafe; color: #0b1f44; }
 .notice { background: #0f3a78; color: #e0ecff; }

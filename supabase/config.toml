@@ -56,6 +56,9 @@ verify_jwt = false
 [functions.hq]
 verify_jwt = true
 
+[functions.hq-catchup]
+verify_jwt = true
+
 [functions.gif-search]
 verify_jwt = true
 
