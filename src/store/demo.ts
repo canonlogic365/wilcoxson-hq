@@ -13,7 +13,12 @@ import {
   inviteUsable,
   isPastRetention,
   mentionsHq,
+  HQ_NOT_IN_ROOM,
+  canSetKidFlag,
+  canToggleHq,
+  hqIntent,
   monthStart,
+  parseReminderDue,
   normalizeNewAccount,
   validateBody,
   validatePassword,
@@ -31,12 +36,14 @@ import type {
   Invite,
   Message,
   Profile,
+  PlanCard,
+  PlanItem,
   Proposal,
+  ReminderItem,
   Room,
   Task,
   TaskStatus,
   ThemeName,
-  Toast,
 } from "./types";
 
 const morgan = "11111111-1111-4111-8111-111111111111";
@@ -44,6 +51,7 @@ const june = "22222222-2222-4222-8222-222222222222";
 const cal = "33333333-3333-4333-8333-333333333333";
 const priya = "44444444-4444-4444-8444-444444444444";
 const ben = "55555555-5555-4555-8555-555555555555";
+const kiddo = "88888888-8888-4888-8888-888888888888";
 const family = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const reunion = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
 const tacoRoom = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3";
@@ -93,6 +101,7 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
     person(priya, "priya", "Priya Shah", PALETTE[3], "member", "dark", null),
     person(ben, "ben", "Ben Wilcoxson", PALETTE[4], "member", "dark", null),
     person(HQ_PROFILE_ID, "hq", "HQ", "#3b82f6", "hq", "dark", null),
+    person(kiddo, "kiddo", "Kid account", "#0e8a8a", "member", "dark", null, true),
   ];
   const rooms: Room[] = [
     { id: family, name: "Family", kind: "family", dmKey: null, createdAt: ago(clock, 400) },
@@ -166,6 +175,19 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
     error: null,
     notice: null,
     burst: 0,
+    hqRoomIds: [family, reunion, tacoRoom, dmJune],
+    plans: [{ id: "plan-sample", roomId: family, title: "Saturday dinner", createdAt: ago(clock, 1) }],
+    planItems: [
+      { id: "item-1", planId: "plan-sample", label: "June brings the salad", done: true, assigneeId: june, position: 0 },
+      { id: "item-2", planId: "plan-sample", label: "Priya brings the ice", done: false, assigneeId: priya, position: 1 },
+    ],
+    reminders: [{ id: "rem-1", roomId: family, body: "Start the grill", dueAt: new Date(clock.getTime() + 2 * 60 * 60 * 1000).toISOString(), firedAt: null }],
+    catchup: {
+      id: "catchup-sample",
+      summary: "While you were away: June has the chairs, Priya will grab ice, and Saturday dinner is at 6.",
+      createdAt: clock.toISOString(),
+    },
+    kidPrompts: [{ id: "prompt-1", userId: kiddo, roomId: family, body: "@HQ what time is dinner?", createdAt: ago(clock, 3) }],
     demoReason:
       options?.reason ??
       "This is a made-up family so you can click through everything. Nothing is saved to a server.",
@@ -186,11 +208,6 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
     const me = emitter.get().me;
     if (!me) throw new Error("Step inside the demo first.");
     return me;
-  }
-
-  function toast(title: string, body: string, roomId?: string) {
-    const next: Toast = { id: uid(), title, body, roomId };
-    emitter.patch({ toasts: [...emitter.get().toasts, next].slice(-4) });
   }
 
   const store: HubStore = {
@@ -341,6 +358,7 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
       const room: Room = { id: uid(), name: parsed.name, kind: "group", dmKey: null, createdAt: now().toISOString() };
       emitter.patch({
         rooms: [...emitter.get().rooms, room],
+        hqRoomIds: [...emitter.get().hqRoomIds, room.id],
         activeRoomId: room.id,
         notice: `${me.displayName} opened ${room.name}.`,
       });
@@ -362,7 +380,7 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
         dmKey: key,
         createdAt: now().toISOString(),
       };
-      emitter.patch({ rooms: [...emitter.get().rooms, room], activeRoomId: room.id });
+      emitter.patch({ rooms: [...emitter.get().rooms, room], hqRoomIds: [...emitter.get().hqRoomIds, room.id], activeRoomId: room.id });
       return room.id;
     },
     async createInvite() {
@@ -479,36 +497,80 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
       replaceProfile(next);
       emitter.patch({ notice: "Profile saved on this device." });
     },
-    async askHq(action, text = "") {
+    async askHq(_action, text = "") {
       const state = emitter.get();
       const me = requireMe();
       const roomId = state.activeRoomId;
       if (!roomId) throw new Error("Pick a room first.");
-      const spent = state.usage?.spentUsd ?? 0;
-      if (!capAllowsCall(spent)) {
-        const already = state.messages.some((message) => message.roomId === roomId && message.body === HQ_PAUSE_MESSAGE);
-        const messages = already
-          ? state.messages
-          : [...state.messages, hqMessage(roomId, HQ_PAUSE_MESSAGE, now())];
-        emitter.patch({ messages });
+      if (!mentionsHq(text) && _action === "mention") return;
+      const prompt = mentionsHq(text) ? text : `@HQ ${text}`;
+      if (me.isKid) {
+        emitter.patch({
+          kidPrompts: [...state.kidPrompts, { id: uid(), userId: me.id, roomId, body: prompt, createdAt: now().toISOString() }],
+        });
+      }
+      if (!emitter.get().hqRoomIds.includes(roomId)) {
+        emitter.patch({ messages: [...emitter.get().messages, hqMessage(roomId, HQ_NOT_IN_ROOM, now())] });
         return;
       }
-      const answer = answerHq(action, text, emitter.get(), now());
+      const spent = emitter.get().usage?.spentUsd ?? 0;
+      if (!capAllowsCall(spent)) {
+        const already = emitter.get().messages.some((message) => message.roomId === roomId && message.body === HQ_PAUSE_MESSAGE);
+        emitter.patch({
+          messages: already ? emitter.get().messages : [...emitter.get().messages, hqMessage(roomId, HQ_PAUSE_MESSAGE, now())],
+        });
+        return;
+      }
+      const intent = hqIntent(prompt);
+      const answer = answerHq(intent === "catchup" ? "summarize" : intent === "joke" ? "joke" : intent === "trivia" ? "trivia" : intent === "plan" ? "plan" : "mention", prompt, emitter.get(), now());
       const cost = costUsd(2000, 0, 400);
-      emitter.patch({
+      const extras: Partial<AppState> = {
         messages: [...emitter.get().messages, hqMessage(roomId, answer.reply, now())],
-        proposals: answer.proposals,
         game: answer.game,
-        usage: state.usage
-          ? {
-              ...state.usage,
-              spentUsd: Math.round((spent + cost) * 1_000_000) / 1_000_000,
-              calls: state.usage.calls + 1,
-            }
+        usage: emitter.get().usage
+          ? { ...emitter.get().usage!, spentUsd: Math.round((spent + cost) * 1_000_000) / 1_000_000, calls: emitter.get().usage!.calls + 1 }
           : null,
-      });
-      if (state.activeRoomId !== roomId) toast("HQ", answer.reply, roomId);
-      void me;
+      };
+      if (intent === "plan") {
+        const planId = uid();
+        const plan: PlanCard = { id: planId, roomId, title: "Family plan", createdAt: now().toISOString() };
+        const items: PlanItem[] = answer.proposals.map((proposal, index) => ({
+          id: uid(),
+          planId,
+          label: proposal.title,
+          done: false,
+          assigneeId: proposal.assigneeId,
+          position: index,
+        }));
+        extras.plans = [...emitter.get().plans, plan];
+        extras.planItems = [...emitter.get().planItems, ...items];
+        const named = answer.proposals.filter((proposal) => proposal.assigneeId);
+        if (named.length) {
+          extras.tasks = [
+            ...emitter.get().tasks,
+            ...named.map((proposal, index) => ({
+              id: uid(),
+              title: proposal.title,
+              details: proposal.details,
+              status: "todo" as const,
+              assigneeId: proposal.assigneeId,
+              dueOn: proposal.dueOn,
+              position: index,
+              createdBy: me.id,
+              createdAt: now().toISOString(),
+            })),
+          ];
+        }
+      }
+      if (intent === "reminder") {
+        const due = parseReminderDue(prompt, now());
+        if (due) {
+          const reminder: ReminderItem = { id: uid(), roomId, body: prompt.replace(/@hq/gi, "").trim(), dueAt: due.toISOString(), firedAt: null };
+          extras.reminders = [...emitter.get().reminders, reminder];
+          extras.messages = [...(extras.messages as Message[]), hqMessage(roomId, `I'll remind this room at ${due.toLocaleString()}.`, now())];
+        }
+      }
+      emitter.patch(extras);
     },
     async confirmProposal(id) {
       const proposal = emitter.get().proposals.find((item) => item.id === id);
@@ -570,6 +632,30 @@ export function createDemoStore(options?: { now?: Date; animate?: boolean; reaso
       if (!parsed.ok) throw new Error(parsed.reason);
       emitter.patch({ notice: "In the live app, that new password would be saved." });
     },
+    async setHqInRoom(roomId, present) {
+      const me = requireMe();
+      const check = canToggleHq(me);
+      if (!check.ok) throw new Error(check.reason);
+      const ids = emitter.get().hqRoomIds.filter((id) => id !== roomId);
+      emitter.patch({ hqRoomIds: present ? [...ids, roomId] : ids, notice: present ? "HQ is back in this room." : "HQ left this room." });
+    },
+    async setKidFlag(userId, isKid) {
+      const me = requireMe();
+      const target = emitter.get().profiles.find((profile) => profile.id === userId) ?? null;
+      const check = canSetKidFlag(me, target);
+      if (!check.ok) throw new Error(check.reason);
+      emitter.patch({
+        profiles: emitter.get().profiles.map((profile) => (profile.id === userId ? { ...profile, isKid } : profile)),
+        notice: isKid ? "That account is now a kid account." : "That account is an adult account again.",
+      });
+    },
+    async togglePlanItem(itemId, done) {
+      requireMe();
+      emitter.patch({ planItems: emitter.get().planItems.map((item) => (item.id === itemId ? { ...item, done } : item)) });
+    },
+    async dismissCatchup() {
+      emitter.patch({ catchup: null });
+    },
   };
 
   function replaceProfile(next: Profile) {
@@ -590,8 +676,9 @@ function person(
   role: Profile["role"],
   theme: ThemeName,
   recoveryEmail: string | null,
+  isKid = false,
 ): Profile {
-  return { id, username, displayName, color, avatarUrl: null, recoveryEmail, role, theme, removedAt: null };
+  return { id, username, displayName, color, avatarUrl: null, recoveryEmail, role, theme, removedAt: null, isKid };
 }
 
 function msg(

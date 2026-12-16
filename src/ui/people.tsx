@@ -53,7 +53,7 @@ export function People() {
             <Avatar profile={person} online={state.onlineIds.includes(person.id)} />
             <div>
               <strong style={{ color: person.color }}>{person.displayName}</strong>
-              <p>{person.role === "owner" ? "Owner" : person.role === "hq" ? "Helper" : `@${person.username}`}</p>
+              <p>{person.role === "owner" ? "Owner" : person.role === "hq" ? "Helper" : person.isKid ? "Kid account" : `@${person.username}`}</p>
             </div>
             {person.role === "member" ? (
               <>
@@ -63,6 +63,9 @@ export function People() {
                 ) : (
                   <button className="btn" type="button" onClick={() => setPending(person.id)}>Remove</button>
                 )}
+                {state.me && !state.me.isKid && person.id !== state.me.id ? (
+                  <button className="btn" type="button" onClick={() => void store.setKidFlag(person.id, !person.isKid).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not update that account."))}>{person.isKid ? "Mark adult" : "Mark as kid"}</button>
+                ) : null}
               </>
             ) : person.role === "hq" ? (
               <button className="btn" type="button" onClick={() => { location.hash = "#/chat"; }}>Ask HQ</button>

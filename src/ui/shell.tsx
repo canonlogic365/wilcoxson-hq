@@ -36,6 +36,13 @@ export function Shell({ route }: { route: Route }) {
         <span className="top-room">{page === "chat" ? currentRoomName(state.rooms, state.activeRoomId, state.profiles, state.me?.id) : page}</span>
       </header>
       {state.mode === "demo" ? <p className="banner">{state.demoReason}</p> : null}
+      {state.catchup ? (
+        <article className="catchup">
+          <strong>While you were away</strong>
+          <p>{state.catchup.summary}</p>
+          <button className="btn" type="button" onClick={() => void store.dismissCatchup()}>Dismiss</button>
+        </article>
+      ) : null}
       {state.notice ? <p className="notice">{state.notice}</p> : null}
       {state.error ? <p className="error">{state.error}</p> : null}
       <div className="body">

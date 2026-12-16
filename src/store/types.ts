@@ -13,6 +13,7 @@ export type Profile = {
   role: "owner" | "member" | "hq";
   theme: ThemeName;
   removedAt: string | null;
+  isKid: boolean;
 };
 
 export type Room = {
@@ -71,6 +72,12 @@ export type GifHit = { id: string; preview: string; url: string; alt: string };
 
 export type Usage = { month: string; spentUsd: number; capUsd: number; calls: number };
 
+export type PlanCard = { id: string; roomId: string; title: string; createdAt: string };
+export type PlanItem = { id: string; planId: string; label: string; done: boolean; assigneeId: string | null; position: number };
+export type ReminderItem = { id: string; roomId: string; body: string; dueAt: string; firedAt: string | null };
+export type CatchupCard = { id: string; summary: string; createdAt: string } | null;
+export type KidPrompt = { id: string; userId: string; roomId: string; body: string; createdAt: string };
+
 export type AppState = {
   ready: boolean;
   mode: "demo" | "live";
@@ -96,6 +103,12 @@ export type AppState = {
   notice: string | null;
   burst: number;
   demoReason: string | null;
+  hqRoomIds: string[];
+  plans: PlanCard[];
+  planItems: PlanItem[];
+  reminders: ReminderItem[];
+  catchup: CatchupCard;
+  kidPrompts: KidPrompt[];
 };
 
 export type NewAccount = {
@@ -158,4 +171,8 @@ export interface HubStore {
   previewCap(on: boolean): void;
   retentionPreview(): RetentionPreview;
   setMemberPassword(userId: string, password: string): Promise<void>;
+  setHqInRoom(roomId: string, present: boolean): Promise<void>;
+  setKidFlag(userId: string, isKid: boolean): Promise<void>;
+  togglePlanItem(itemId: string, done: boolean): Promise<void>;
+  dismissCatchup(): Promise<void>;
 }

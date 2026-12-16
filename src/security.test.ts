@@ -7,6 +7,7 @@ import { isDemoConfig, wantsDemo } from "./config";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const sql = readFileSync(join(root, "supabase/migrations/20261215120000_init.sql"), "utf8");
+const hqSql = readFileSync(join(root, "supabase/migrations/20261216120000_hq_assistant.sql"), "utf8");
 const configJs = readFileSync(join(root, "public/config.js"), "utf8");
 
 describe("database rules", () => {
@@ -29,6 +30,12 @@ describe("database rules", () => {
     expect(sql).toContain("'cap_usd', 10");
     expect(sql).toContain("pg_advisory_xact_lock");
     expect(sql).toContain("public = false");
+    for (const table of ["plan_cards", "plan_items", "reminders", "hq_catchups", "hq_prompts"]) {
+      expect(hqSql).toContain(`alter table public.${table} enable row level security`);
+      expect(hqSql).toContain(`delete from public.${table}`);
+    }
+    expect(hqSql).toContain("wilcoxson-reminders");
+    expect(hqSql).toContain("is_kid");
     expect(sql).toContain("bucket_id = 'media'");
   });
 });

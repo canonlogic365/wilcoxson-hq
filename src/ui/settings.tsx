@@ -83,6 +83,16 @@ export function Settings() {
           </form>
         </>
       ) : null}
+      {!me.isKid && state.kidPrompts.length ? (
+        <>
+          <h2>Kid questions to HQ</h2>
+          <ul>
+            {state.kidPrompts.map((prompt) => (
+              <li key={prompt.id}>{state.profiles.find((profile) => profile.id === prompt.userId)?.displayName ?? "Kid account"}: {prompt.body}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <h2>Keeping the porch tidy</h2>
       <p>Messages, photos, voice notes, and tasks older than 90 days are deleted automatically, including the files.</p>
       <p>Waiting to be cleared from what's loaded: {retention.messages} messages, {retention.tasks} tasks, {retention.media} files.</p>
