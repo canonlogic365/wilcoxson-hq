@@ -38,48 +38,140 @@ export function Settings() {
   const retention = store.retentionPreview();
   return (
     <section className="settings">
-      <header className="chat-head"><h1>You</h1></header>
+      <header className="chat-head">
+        <h1>You</h1>
+      </header>
       <h2>Theme</h2>
       <div className="tools">
         {themes.map((option) => (
-          <button key={option.id} className={theme === option.id ? "btn on" : "btn"} type="button" onClick={() => void store.setTheme(option.id)}>{option.label}</button>
+          <button
+            key={option.id}
+            data-sample={option.id}
+            aria-pressed={theme === option.id}
+            className={theme === option.id ? "btn on" : "btn"}
+            type="button"
+            onClick={() => void store.setTheme(option.id)}
+          >
+            {option.label}
+          </button>
         ))}
       </div>
       <h2>Sounds</h2>
-      <button className="btn" type="button" onClick={() => { const next = !muted; setMuted(next); setSoundsMuted(next); }}>{muted ? "Unmute sounds" : "Mute sounds"}</button>
-      <p>{muted ? "Sounds are off on this device." : "A short tone plays when a message is sent or arrives. Sounds are on."}</p>
+      <button
+        className="btn"
+        type="button"
+        onClick={() => {
+          const next = !muted;
+          setMuted(next);
+          setSoundsMuted(next);
+        }}
+      >
+        {muted ? "Unmute sounds" : "Mute sounds"}
+      </button>
+      <p>
+        {muted
+          ? "Sounds are off on this device."
+          : "A short tone plays when a message is sent or arrives. Sounds are on."}
+      </p>
       <form className="stack" onSubmit={save}>
-        <label>Name<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} /></label>
-        <label>Email for password resets<input value={email} onChange={(event) => setEmail(event.target.value)} type="email" /></label>
+        <label>
+          Name
+          <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+        </label>
+        <label>
+          Username
+          <input value={username} onChange={(event) => setUsername(event.target.value)} />
+        </label>
+        <label>
+          Email for password resets
+          <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" />
+        </label>
         <div className="swatches" role="listbox" aria-label="Your color">
           {PALETTE.map((color) => (
-            <button key={color} type="button" className="swatch" style={{ background: color }} aria-label={color} onClick={() => void store.updateMe({ color })} />
+            <button
+              key={color}
+              type="button"
+              className="swatch"
+              aria-pressed={me.color === color}
+              style={{ background: color }}
+              aria-label={color}
+              onClick={() => void store.updateMe({ color })}
+            />
           ))}
         </div>
-        <label>Profile photo<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) void store.updateMe({ avatarFile: file }); }} /></label>
-        <button className="btn primary" type="submit">Save profile</button>
+        <label>
+          Profile photo
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void store.updateMe({ avatarFile: file });
+            }}
+          />
+        </label>
+        <button className="btn primary" type="submit">
+          Save profile
+        </button>
       </form>
       <h2>Alerts</h2>
-      <button className="btn" type="button" onClick={() => void store.enablePush().then(setMessage).catch((err: unknown) => setError(err instanceof Error ? err.message : "Push isn't available."))}>Turn on push alerts</button>
+      <button
+        className="btn"
+        type="button"
+        onClick={() =>
+          void store
+            .enablePush()
+            .then(setMessage)
+            .catch((err: unknown) => setError(err instanceof Error ? err.message : "Push isn't available."))
+        }
+      >
+        Turn on push alerts
+      </button>
       <p>On iPhone, add the app to the Home Screen first. iOS 16.4 or newer.</p>
       {me.role === "owner" && state.usage ? (
         <>
           <h2>HQ this month</h2>
-          <p>${state.usage.spentUsd.toFixed(2)} of ${state.usage.capUsd.toFixed(0)} · {state.usage.calls} calls. HQ pauses at $10 until next month.</p>
+          <p>
+            ${state.usage.spentUsd.toFixed(2)} of ${state.usage.capUsd.toFixed(0)} · {state.usage.calls} calls. HQ
+            pauses at $10 until next month.
+          </p>
           {state.mode === "demo" ? (
             <div className="tools">
-              <button className="btn" type="button" onClick={() => store.previewCap(true)}>Preview the $10 pause</button>
-              <button className="btn" type="button" onClick={() => store.previewCap(false)}>Reset preview</button>
+              <button className="btn" type="button" onClick={() => store.previewCap(true)}>
+                Preview the $10 pause
+              </button>
+              <button className="btn" type="button" onClick={() => store.previewCap(false)}>
+                Reset preview
+              </button>
             </div>
           ) : null}
           <h2>Set someone's password</h2>
-          <form className="stack" onSubmit={(event) => { event.preventDefault(); void store.setMemberPassword(target, password).then(() => setMessage("Password updated.")).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not update.")); }}>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void store
+                .setMemberPassword(target, password)
+                .then(() => setMessage("Password updated."))
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not update."));
+            }}
+          >
             <select aria-label="Member" value={target} onChange={(event) => setTarget(event.target.value)}>
-              {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
+              {people.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.displayName}
+                </option>
+              ))}
             </select>
-            <input aria-label="New password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-            <button className="btn" type="submit">Set password</button>
+            <input
+              aria-label="New password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button className="btn" type="submit">
+              Set password
+            </button>
           </form>
         </>
       ) : null}
@@ -95,13 +187,36 @@ export function Settings() {
       ) : null}
       <h2>Keeping the porch tidy</h2>
       <p>Messages, photos, voice notes, and tasks older than 90 days are deleted automatically, including the files.</p>
-      <p>Waiting to be cleared from what's loaded: {retention.messages} messages, {retention.tasks} tasks, {retention.media} files.</p>
+      <p>
+        Waiting to be cleared from what's loaded: {retention.messages} messages, {retention.tasks} tasks,{" "}
+        {retention.media} files.
+      </p>
       {message ? <p className="notice">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
       <div className="tools">
-        <a className="btn" href="#/door">Front door</a>
-        {state.mode === "demo" ? <a className="btn" href={import.meta.env.BASE_URL}>Try the live porch</a> : <a className="btn" href={`${import.meta.env.BASE_URL}?demo=1`}>Sample family</a>}
-        <button className="btn" type="button" onClick={() => void store.signOut().then(() => { location.hash = "#/door"; })}>Sign out</button>
+        <a className="btn" href="#/door">
+          Front door
+        </a>
+        {state.mode === "demo" ? (
+          <a className="btn" href={import.meta.env.BASE_URL}>
+            Try the live porch
+          </a>
+        ) : (
+          <a className="btn" href={`${import.meta.env.BASE_URL}?demo=1`}>
+            Sample family
+          </a>
+        )}
+        <button
+          className="btn"
+          type="button"
+          onClick={() =>
+            void store.signOut().then(() => {
+              location.hash = "#/door";
+            })
+          }
+        >
+          Sign out
+        </button>
       </div>
     </section>
   );

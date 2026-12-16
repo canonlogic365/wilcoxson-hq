@@ -1,13 +1,15 @@
+import { RoomForm } from "./roomForm";
+import { playReceive } from "../lib/sound";
 import { useEffect, useRef } from "react";
 import type { Route } from "../App";
-import { roomLabel } from "../lib/format";
-import type { Profile, Room } from "../store/types";
+import { Icon } from "./icon";
+import { roomLabel, snippet, formatDue } from "../lib/format";
+
 import { Chat } from "./chat";
 import { People } from "./people";
 import { Settings } from "./settings";
 import { Tasks } from "./tasks";
-import { playReceive } from "../lib/sound";
-import { Confetti, Logo } from "./bits";
+import { Avatar, Confetti, Logo } from "./bits";
 import { useAppState, useStore } from "./useStore";
 
 export function Shell({ route }: { route: Route }) {
@@ -28,10 +30,51 @@ export function Shell({ route }: { route: Route }) {
     const timer = window.setTimeout(() => store.clearError(), 6000);
     return () => window.clearTimeout(timer);
   }, [state.notice, state.error, store]);
+  const members = state.profiles.filter((p) => !p.removedAt && p.role !== "hq");
+  const here = members.filter((p) => state.onlineIds.includes(p.id));
+  const pending = state.tasks.filter((t) => t.status !== "done");
+  const latestByRoom = new Map(state.messages.map((m) => [m.roomId, m]));
+  const tabs = [
+    ["chat", "Chats"],
+    ["tasks", "Tasks"],
+    ["people", "People"],
+    ["settings", "You"],
+  ] as const;
   return (
     <div className="app">
       <header className="topbar">
         <Logo />
+        <nav className="tabbar" aria-label="Sections">
+          {tabs.map(([id, label]) => (
+            <a key={id} href={`#/${id}`} aria-current={page === id ? "page" : undefined}>
+              <Icon name={id} />
+              {label}
+            </a>
+          ))}
+        </nav>
+        {state.me && (
+          <a className="account" href="#/settings">
+            <Avatar profile={state.me} size={36} />
+            <span>{state.me.displayName}</span>
+          </a>
+        )}
+      </header>
+      {state.mode === "demo" && (
+        <details className="demo">
+          <summary>Demo family</summary>
+          {state.demoReason}
+        </details>
+      )}
+      {state.notice && (
+        <p className="notice" role="status">
+          {state.notice}
+        </p>
+      )}
+      {state.error && (
+        <p className="error" role="alert">
+          {state.error}
+        </p>
+      )}
         <SectionNav className="desk-nav" page={page} />
         <span className="top-room">{page === "chat" ? currentRoomName(state.rooms, state.activeRoomId, state.profiles, state.me?.id) : page}</span>
       </header>
@@ -47,14 +90,53 @@ export function Shell({ route }: { route: Route }) {
       {state.error ? <p className="error">{state.error}</p> : null}
       <div className="body">
         <aside className="rail">
-          <h2>Rooms</h2>
-          {state.rooms.map((room) => (
-            <button key={room.id} className={room.id === state.activeRoomId && page === "chat" ? "chip on" : "chip"} type="button" onClick={() => { store.setActiveRoom(room.id); location.hash = `#/chat/${room.id}`; }}>
-              {roomLabel(room, state.profiles, state.me?.id)}
-              {state.unread[room.id] ? <span className="count">{state.unread[room.id]}</span> : null}
-            </button>
+          <h2>Conversations</h2>
+          {[false, true].map((dm) => (
+            <div key={String(dm)}>
+              <h3>{dm ? "Direct messages" : "Rooms"}</h3>
+              {state.rooms
+                .filter((room) => (room.kind === "dm") === dm)
+                .map((room) => {
+                  const label = roomLabel(room, state.profiles, state.me?.id);
+                  const person =
+                    dm && state.profiles.find((p) => p.id !== state.me?.id && room.dmKey?.split(":").includes(p.id));
+                  const latest = latestByRoom.get(room.id);
+                  const selected = room.id === state.activeRoomId && page === "chat";
+                  return (
+                    <button
+                      key={room.id}
+                      className={selected ? "chip on" : "chip"}
+                      aria-current={selected ? "page" : undefined}
+                      type="button"
+                      onClick={() => {
+                        store.setActiveRoom(room.id);
+                        location.hash = `#/chat/${room.id}`;
+                      }}
+                    >
+                      {person ? (
+                        <Avatar profile={person} size={42} online={state.onlineIds.includes(person.id)} />
+                      ) : (
+                        <span className={"tile " + room.kind}>
+                          <Icon name={dm ? "settings" : room.kind === "family" ? "home" : "hash"} />
+                        </span>
+                      )}
+                      <span className="room-name">
+                        <strong>{label}</strong>
+                        <small>{dm ? "Direct message" : latest ? snippet(latest) : "No messages yet"}</small>
+                      </span>
+                      {state.unread[room.id] ? <span className="count">{state.unread[room.id]}</span> : null}
+                    </button>
+                  );
+                })}
+              {dm && (
+                <a className="start" href="#/people">
+                  <Icon name="add" size={17} />
+                  New message
+                </a>
+              )}
+              {!dm && <RoomForm inputId="desktop-room" />}
+            </div>
           ))}
-          <RoomForm />
         </aside>
         <main key={page} className="stage page">
           {page === "chat" ? <Chat /> : null}
@@ -62,19 +144,51 @@ export function Shell({ route }: { route: Route }) {
           {page === "people" ? <People /> : null}
           {page === "settings" ? <Settings /> : null}
         </main>
-        <aside className="sider">
-          <h2>Here now</h2>
-          <ul>
-            {state.profiles.filter((profile) => state.onlineIds.includes(profile.id) && !profile.removedAt).map((profile) => (
-              <li key={profile.id}><i className="dot inline" /> {profile.displayName}</li>
-            ))}
-          </ul>
-        </aside>
+        {page === "chat" && (
+          <aside className="sider">
+            <div className="vista" aria-hidden="true" />
+            <h2>
+              Here now <span>{here.length}</span>
+            </h2>
+            <ul>
+              {here.map((p) => (
+                <li key={p.id}>
+                  <Avatar profile={p} online size={34} />
+                  {p.displayName}
+                </li>
+              ))}
+            </ul>
+            {!here.length && <p>No one else is here yet.</p>}
+            <div className="overview">
+              <h2>Family board</h2>
+              {pending.slice(0, 3).map((t) => (
+                <a key={t.id} href="#/tasks">
+                  <span className={t.status} />
+                  <span>
+                    {t.title}
+                    <small>{formatDue(t.dueOn)}</small>
+                  </span>
+                </a>
+              ))}
+              {!pending.length && <p>All caught up.</p>}
+              <a className="start" href="#/tasks">
+                View all tasks
+              </a>
+            </div>
+          </aside>
+        )}
       </div>
       <SectionNav className="tabbar" page={page} />
       <div className="toasts" aria-live="polite">
         {state.toasts.map((toast) => (
-          <button key={toast.id} type="button" onClick={() => { if (toast.roomId) location.hash = `#/chat/${toast.roomId}`; store.dismissToast(toast.id); }}>
+          <button
+            key={toast.id}
+            type="button"
+            onClick={() => {
+              if (toast.roomId) location.hash = `#/chat/${toast.roomId}`;
+              store.dismissToast(toast.id);
+            }}
+          >
             <strong>{toast.title}</strong>
             <span>{toast.body}</span>
           </button>
