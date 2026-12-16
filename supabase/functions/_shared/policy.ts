@@ -265,6 +265,74 @@ export function mentionsHq(body: string): boolean {
   return /(^|[^a-z0-9_])@hq\b/i.test(body);
 }
 
+export const AWAY_MS = 8 * 60 * 60 * 1000;
+export const HQ_NOT_IN_ROOM = "I'm not in this room. An adult can add me back from the room header.";
+export const HQ_NOT_SET_UP = "I'm not hooked up yet. The owner still needs to add the xAI key in Supabase.";
+
+export type HqIntent = "catchup" | "plan" | "reminder" | "joke" | "trivia" | "answer";
+
+export function hqIntent(body: string): HqIntent {
+  const text = body.toLowerCase();
+  if (/what did i miss|what did we miss|catch me up|summarize/.test(text)) return "catchup";
+  if (/\bremind\b/.test(text)) return "reminder";
+  if (/\bplan\b|\bdinner\b|\btrip\b|\bschedule\b|\bitinerary\b/.test(text)) return "plan";
+  if (/\bjoke\b/.test(text)) return "joke";
+  if (/\btrivia\b/.test(text)) return "trivia";
+  return "answer";
+}
+
+export function awayLongEnough(lastSeen: string | null | undefined, now: Date): boolean {
+  if (!lastSeen) return false;
+  const then = new Date(lastSeen).getTime();
+  if (Number.isNaN(then)) return false;
+  return now.getTime() - then >= AWAY_MS;
+}
+
+export function isAdult(profile: { role: string; isKid?: boolean; removedAt?: string | null } | null): boolean {
+  if (!profile || profile.removedAt) return false;
+  if (profile.isKid) return false;
+  return profile.role === "owner" || profile.role === "member";
+}
+
+export function canToggleHq(
+  actor: { id: string; role: string; isKid?: boolean; removedAt?: string | null } | null,
+): { ok: true } | { ok: false; reason: string } {
+  if (!isAdult(actor)) return { ok: false, reason: "Adults only." };
+  return { ok: true };
+}
+
+export function canSetKidFlag(
+  actor: { id: string; role: string; isKid?: boolean; removedAt?: string | null } | null,
+  target: { id: string; role: string } | null,
+): { ok: true } | { ok: false; reason: string } {
+  if (!isAdult(actor)) return { ok: false, reason: "Adults only." };
+  if (!target || target.role !== "member") return { ok: false, reason: "Only a member account can be marked as a kid." };
+  if (actor!.id === target.id) return { ok: false, reason: "Ask another adult to set that." };
+  return { ok: true };
+}
+
+/** Best-effort time from a family sentence. The model can also return an exact time. */
+export function parseReminderDue(text: string, now: Date): Date | null {
+  const lower = text.toLowerCase();
+  const hours = lower.match(/\bin\s+(\d+)\s+hours?\b/);
+  if (hours) return new Date(now.getTime() + Number(hours[1]) * 60 * 60 * 1000);
+  const minutes = lower.match(/\bin\s+(\d+)\s+minutes?\b/);
+  if (minutes) return new Date(now.getTime() + Number(minutes[1]) * 60 * 1000);
+  const clock = lower.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+  if (!clock) return null;
+  let hour = Number(clock[1]);
+  const minute = Number(clock[2] ?? "0");
+  const mer = clock[3];
+  if (mer === "pm" && hour < 12) hour += 12;
+  if (mer === "am" && hour === 12) hour = 0;
+  if (hour > 23 || minute > 59) return null;
+  const due = new Date(now);
+  if (/\btomorrow\b/.test(lower)) due.setUTCDate(due.getUTCDate() + 1);
+  due.setUTCHours(hour, minute, 0, 0);
+  if (due.getTime() <= now.getTime()) due.setUTCDate(due.getUTCDate() + 1);
+  return due;
+}
+
 export function isAllowedGifUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   if (url.startsWith("demo:")) return true;

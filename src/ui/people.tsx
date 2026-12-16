@@ -35,6 +35,11 @@ export function People() {
         <button className="btn primary" type="button" onClick={() => void invite()}>
           Invite
         </button>
+        <div>
+          <h1>People</h1>
+          <p>Everyone in the family</p>
+        </div>
+        <button className="btn primary" type="button" onClick={() => void invite()}>Invite</button>
       </header>
       <p>Any adult can invite or remove someone. The owner stays.</p>
       {link ? (
@@ -59,6 +64,8 @@ export function People() {
             <div>
               <strong>{person.displayName}</strong>
               <p>{person.role === "owner" ? "Owner" : person.role === "hq" ? "Helper" : `@${person.username}`}</p>
+              <strong style={{ color: person.color }}>{person.displayName}</strong>
+              <p>{person.role === "owner" ? "Owner" : person.role === "hq" ? "Helper" : person.isKid ? "Kid account" : `@${person.username}`}</p>
             </div>
             {person.role === "member" ? (
               <>
@@ -93,6 +100,9 @@ export function People() {
                     Remove
                   </button>
                 )}
+                {state.me && !state.me.isKid && person.id !== state.me.id ? (
+                  <button className="btn" type="button" onClick={() => void store.setKidFlag(person.id, !person.isKid).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not update that account."))}>{person.isKid ? "Mark adult" : "Mark as kid"}</button>
+                ) : null}
               </>
             ) : person.role === "hq" ? (
               <button

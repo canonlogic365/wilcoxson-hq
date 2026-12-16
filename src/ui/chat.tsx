@@ -108,6 +108,14 @@ export function Chat() {
             Ask HQ
           </button>
         </div>
+        <div className="tools">
+          {state.me && !state.me.isKid ? (
+            <button className="btn" type="button" onClick={() => void store.setHqInRoom(room.id, !state.hqRoomIds.includes(room.id))}>
+              {state.hqRoomIds.includes(room.id) ? "Remove HQ" : "Add HQ"}
+            </button>
+          ) : null}
+          <button className="btn" type="button" onClick={() => setHqOpen(true)}>HQ</button>
+        </div>
       </header>
       <div className="chips" role="group" aria-label="Rooms">
         <RoomForm inputId="mobile-room" />
@@ -150,6 +158,34 @@ export function Chat() {
           })}
           {!messages.length ? <p className="empty">This room is quiet. Say hello.</p> : null}
         </div>
+        {messages.map((message, index) => {
+          const previous = messages[index - 1];
+          const showDay = !previous || formatDay(previous.createdAt) !== formatDay(message.createdAt);
+          const sender = state.profiles.find((profile) => profile.id === message.senderId);
+          const next = messages[index + 1];
+          const tail = !next || next.senderId !== message.senderId || formatDay(next.createdAt) !== formatDay(message.createdAt);
+          return (
+            <div key={message.id} className="msg-in">
+              {showDay ? <p className="day">{formatDay(message.createdAt)}</p> : null}
+              <MessageView message={message} sender={sender} mine={message.senderId === state.me?.id} tail={tail} onReply={() => setReplyTo(message.id)} />
+            </div>
+          );
+        })}
+        {!messages.length ? <p className="empty">This room is quiet. Say hello.</p> : null}
+        {state.reminders.filter((reminder) => reminder.roomId === room.id && !reminder.firedAt).map((reminder) => (
+          <p className="notice" key={reminder.id}>Reminder set for {new Date(reminder.dueAt).toLocaleString()}: {reminder.body}</p>
+        ))}
+        {state.plans.filter((plan) => plan.roomId === room.id).map((plan) => (
+          <article className="card plan-card" key={plan.id}>
+            <h3>{plan.title}</h3>
+            {state.planItems.filter((item) => item.planId === plan.id).sort((a, b) => a.position - b.position).map((item) => (
+              <label key={item.id}>
+                <input type="checkbox" checked={item.done} onChange={(event) => void store.togglePlanItem(item.id, event.target.checked)} />
+                <span>{item.label}</span>
+              </label>
+            ))}
+          </article>
+        ))}
       </div>
       {reply ? (
         <p className="replying">
@@ -436,9 +472,14 @@ function HqSheet({ onClose }: { onClose: () => void }) {
     .reverse()
     .find((message) => message.senderId === HQ_PROFILE_ID && message.roomId === state.activeRoomId);
   async function ask(action: "summarize" | "tasks" | "plan" | "joke" | "trivia" | "ask", value = text) {
+  const latestHq = [...state.messages].reverse().find((message) => message.senderId === HQ_PROFILE_ID && message.roomId === state.activeRoomId);
+  async function ask(phrase: string) {
+    const roomId = state.activeRoomId;
+    if (!roomId) return;
     setError(null);
+    const body = /@hq\b/i.test(phrase) ? phrase : `@HQ ${phrase}`;
     try {
-      await store.askHq(action, value);
+      await store.sendMessage({ roomId, body, kind: "text" });
       setText("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "HQ is quiet right now.");
@@ -485,6 +526,17 @@ function HqSheet({ onClose }: { onClose: () => void }) {
         <label className="sr" htmlFor="ask-hq">
           Ask HQ
         </label>
+      <p>HQ answers only when you write @HQ. It reads the rooms it has joined. An adult can remove it from a room.</p>
+      {latestHq ? <p className="hq-says">{latestHq.body}</p> : null}
+      {state.usage && state.me?.role === "owner" ? <UsageMeter /> : null}
+      <div className="tools">
+        <button className="btn" type="button" onClick={() => void ask("@HQ what did I miss")}>What did I miss?</button>
+        <button className="btn" type="button" onClick={() => void ask("@HQ plan Saturday dinner")}>Plan something</button>
+        <button className="btn" type="button" onClick={() => void ask("@HQ tell a joke")}>Joke</button>
+        <button className="btn" type="button" onClick={() => void ask("@HQ trivia")}>Trivia</button>
+      </div>
+      <form onSubmit={(event) => { event.preventDefault(); void ask(text); }}>
+        <label className="sr" htmlFor="ask-hq">Ask HQ</label>
         <input id="ask-hq" value={text} onChange={(event) => setText(event.target.value)} placeholder="Ask HQ" />
         <button className="btn primary" type="submit">
           Ask

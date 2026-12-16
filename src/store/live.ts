@@ -8,6 +8,7 @@ import {
   isAllowedGifUrl,
   isPastRetention,
   mentionsHq,
+  awayLongEnough,
   validateBody,
   validatePassword,
   validateRoomName,
@@ -25,7 +26,6 @@ import type {
   MessageKind,
   NewAccount,
   Profile,
-  Proposal,
   Room,
   Task,
   TaskStatus,
@@ -69,6 +69,12 @@ export function createLiveStore(config: AppConfig): HubStore {
     notice: null,
     burst: 0,
     demoReason: null,
+    hqRoomIds: [],
+    plans: [],
+    planItems: [],
+    reminders: [],
+    catchup: null,
+    kidPrompts: [],
   });
 
   supabase.auth.onAuthStateChange((event) => {
@@ -115,6 +121,7 @@ export function createLiveStore(config: AppConfig): HubStore {
       if (result.error) throw new Error("The database still needs the SQL from SETUP.md.");
     }
     const profiles = await Promise.all((profilesRes.data ?? []).map((row) => mapProfile(row as Row)));
+    const lastSeen = (profilesRes.data ?? []).find((row) => (row as Row).id === userData.user.id) as Row | undefined;
     const me = profiles.find((profile) => profile.id === userData.user.id) ?? null;
     if (!me || me.removedAt) {
       await supabase.auth.signOut();
@@ -136,6 +143,27 @@ export function createLiveStore(config: AppConfig): HubStore {
       const usageRes = await supabase.rpc("my_hq_usage");
       if (!usageRes.error && usageRes.data) usage = mapUsage(usageRes.data as Row);
     }
+    const [plansRes, itemsRes, remindersRes, hqMembersRes] = await Promise.all([
+      supabase.from("plan_cards").select("*"),
+      supabase.from("plan_items").select("*"),
+      supabase.from("reminders").select("*"),
+      supabase.from("room_members").select("room_id").eq("user_id", HQ_PROFILE_ID),
+    ]);
+    let catchup = null as AppState["catchup"];
+    if (me && awayLongEnough(typeof lastSeen?.last_seen_at === "string" ? lastSeen.last_seen_at : null, new Date())) {
+      try {
+        const result = await invoke<{ catchup: { id: string; summary: string; created_at: string } | null }>("hq-catchup", {});
+        if (result.catchup) catchup = { id: result.catchup.id, summary: result.catchup.summary, createdAt: result.catchup.created_at };
+      } catch {
+        catchup = null;
+      }
+    }
+    if (me) await supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", me.id);
+    let kidPrompts: AppState["kidPrompts"] = [];
+    if (me && !me.isKid) {
+      const prompts = await supabase.from("hq_prompts").select("*").eq("is_kid", true).order("created_at", { ascending: false }).limit(30);
+      kidPrompts = (prompts.data ?? []).map((row) => mapPrompt(row as Row));
+    }
     emitter.patch({
       ready: true,
       me,
@@ -149,6 +177,12 @@ export function createLiveStore(config: AppConfig): HubStore {
       activeRoomId: active,
       unread: {},
       usage,
+      hqRoomIds: (hqMembersRes.data ?? []).map((row) => String((row as Row).room_id)),
+      plans: (plansRes.data ?? []).map((row) => mapPlan(row as Row)),
+      planItems: (itemsRes.data ?? []).map((row) => mapItem(row as Row)),
+      reminders: (remindersRes.data ?? []).map((row) => mapReminder(row as Row)),
+      catchup,
+      kidPrompts,
       needsOwner: false,
       error: null,
       onlineIds: [...new Set([HQ_PROFILE_ID])],
@@ -182,6 +216,12 @@ export function createLiveStore(config: AppConfig): HubStore {
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "rooms" }, () => {
         void refreshRooms();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "plan_items" }, () => {
+        void refreshPlans();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "plan_cards" }, () => {
+        void refreshPlans();
       })
       .subscribe();
 
@@ -255,6 +295,16 @@ export function createLiveStore(config: AppConfig): HubStore {
     const { data } = await supabase.from("rooms").select("*").order("created_at", { ascending: true });
     if (data) emitter.patch({ rooms: data.map((row) => mapRoom(row as Row)) });
   }
+  async function refreshPlans() {
+    const [cards, items] = await Promise.all([
+      supabase.from("plan_cards").select("*"),
+      supabase.from("plan_items").select("*"),
+    ]);
+    emitter.patch({
+      plans: (cards.data ?? []).map((row) => mapPlan(row as Row)),
+      planItems: (items.data ?? []).map((row) => mapItem(row as Row)),
+    });
+  }
 
   async function signMedia(path: string, bucket: "media" | "avatars"): Promise<string | null> {
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60);
@@ -276,6 +326,7 @@ export function createLiveStore(config: AppConfig): HubStore {
       role: row.role === "owner" || row.role === "hq" ? row.role : "member",
       theme: normalizeTheme(typeof row.theme === "string" ? row.theme : "dark"),
       removedAt: typeof row.removed_at === "string" ? row.removed_at : null,
+      isKid: Boolean(row.is_kid),
     };
   }
 
@@ -541,30 +592,23 @@ export function createLiveStore(config: AppConfig): HubStore {
       await refreshProfiles();
       emitter.patch({ notice: "Profile saved." });
     },
-    async askHq(action, text = "") {
+    async askHq(_action, text = "") {
       const roomId = emitter.get().activeRoomId;
       if (!roomId) throw new Error("Pick a room first.");
+      if (!mentionsHq(text)) throw new Error("Mention @HQ in a message.");
       const result = await invoke<{
         paused?: boolean;
         reply: string;
-        proposals: { title: string; details: string; assignee: string; dueOn: string }[];
         game: GameCard;
         usage: { month: string; spentUsd: number; capUsd: number; calls: number };
-      }>("hq", { roomId, action, text });
-      const profiles = emitter.get().profiles;
-      const proposals: Proposal[] = (result.proposals ?? []).map((item) => ({
-        id: uid(),
-        title: item.title,
-        details: item.details,
-        assigneeId: profiles.find((profile) => profile.username === item.assignee)?.id ?? null,
-        dueOn: item.dueOn || null,
-      }));
+      }>("hq", { roomId, text });
       const { data } = await supabase.from("messages").select("*").eq("room_id", roomId).order("created_at", { ascending: false }).limit(3);
       if (data) {
         for (const row of [...data].reverse()) incoming(await mapMessage(row as Row));
       }
+      await refreshPlans();
+      await refreshTasks();
       emitter.patch({
-        proposals,
         game: result.game,
         usage: result.usage
           ? { month: String(result.usage.month), spentUsd: Number(result.usage.spentUsd), capUsd: Number(result.usage.capUsd), calls: Number(result.usage.calls) }
@@ -633,6 +677,27 @@ export function createLiveStore(config: AppConfig): HubStore {
       await invoke("set-password", { userId, password });
       emitter.patch({ notice: "Password updated." });
     },
+    async setHqInRoom(roomId, present) {
+      const { error } = await supabase.rpc("set_hq_membership", { p_room: roomId, p_present: present });
+      if (error) throw new Error(error.message);
+      const ids = emitter.get().hqRoomIds.filter((id) => id !== roomId);
+      emitter.patch({ hqRoomIds: present ? [...ids, roomId] : ids, notice: present ? "HQ is back in this room." : "HQ left this room." });
+    },
+    async setKidFlag(userId, isKid) {
+      const { error } = await supabase.rpc("set_kid_flag", { p_target: userId, p_kid: isKid });
+      if (error) throw new Error(error.message);
+      await refreshProfiles();
+    },
+    async togglePlanItem(itemId, done) {
+      const { error } = await supabase.from("plan_items").update({ done }).eq("id", itemId);
+      if (error) throw new Error("That checklist item could not be updated.");
+      emitter.patch({ planItems: emitter.get().planItems.map((item) => (item.id === itemId ? { ...item, done } : item)) });
+    },
+    async dismissCatchup() {
+      const card = emitter.get().catchup;
+      emitter.patch({ catchup: null });
+      if (card) await supabase.from("hq_catchups").update({ dismissed_at: new Date().toISOString() }).eq("id", card.id);
+    },
   };
 
   return store;
@@ -649,6 +714,32 @@ async function functionMessage(error: unknown): Promise<string> {
   }
   if (error instanceof Error && error.message && !/Failed to send a request/i.test(error.message)) return error.message;
   return "The porch could not be reached.";
+}
+
+function mapPlan(row: Row) {
+  return { id: String(row.id), roomId: String(row.room_id), title: String(row.title), createdAt: String(row.created_at) };
+}
+function mapItem(row: Row) {
+  return {
+    id: String(row.id),
+    planId: String(row.plan_id),
+    label: String(row.label),
+    done: Boolean(row.done),
+    assigneeId: typeof row.assignee_id === "string" ? row.assignee_id : null,
+    position: Number(row.position ?? 0),
+  };
+}
+function mapReminder(row: Row) {
+  return {
+    id: String(row.id),
+    roomId: String(row.room_id),
+    body: String(row.body),
+    dueAt: String(row.due_at),
+    firedAt: typeof row.fired_at === "string" ? row.fired_at : null,
+  };
+}
+function mapPrompt(row: Row) {
+  return { id: String(row.id), userId: String(row.user_id), roomId: String(row.room_id), body: String(row.body), createdAt: String(row.created_at) };
 }
 
 function mapRoom(row: Row): Room {

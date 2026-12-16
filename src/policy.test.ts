@@ -17,7 +17,12 @@ import {
   isAllowedGifUrl,
   isPastRetention,
   mentionsHq,
+  awayLongEnough,
+  canSetKidFlag,
+  canToggleHq,
+  hqIntent,
   monthStart,
+  parseReminderDue,
   nextRate,
   normalizeNewAccount,
   retentionCutoff,
@@ -101,6 +106,30 @@ describe("messages and accounts", () => {
     expect(validateBody("sticker", "nope").ok).toBe(false);
     expect(mentionsHq("hey @HQ what's for dinner")).toBe(true);
     expect(mentionsHq("shoutout")).toBe(false);
+    expect(hqIntent("@HQ what did I miss")).toBe("catchup");
+    expect(hqIntent("@HQ remind us in 2 hours to start the grill")).toBe("reminder");
+    expect(hqIntent("@HQ plan Saturday dinner")).toBe("plan");
+    expect(hqIntent("@HQ who won")).toBe("answer");
+  });
+
+  it("knows when someone has been away 8 hours and can read a reminder time", () => {
+    expect(awayLongEnough(null, now)).toBe(false);
+    expect(awayLongEnough(new Date(now.getTime() - 7 * 60 * 60 * 1000).toISOString(), now)).toBe(false);
+    expect(awayLongEnough(new Date(now.getTime() - 8 * 60 * 60 * 1000).toISOString(), now)).toBe(true);
+    const due = parseReminderDue("@HQ remind us in 2 hours", now);
+    expect(due?.getTime()).toBe(now.getTime() + 2 * 60 * 60 * 1000);
+  });
+
+  it("lets adults manage HQ and kid flags, not kids or the owner", () => {
+    const adult = { id: "a", role: "member", isKid: false };
+    const kid = { id: "k", role: "member", isKid: true };
+    const owner = { id: "o", role: "owner", isKid: false };
+    expect(canToggleHq(adult).ok).toBe(true);
+    expect(canToggleHq(kid).ok).toBe(false);
+    expect(canSetKidFlag(adult, { id: "k2", role: "member" }).ok).toBe(true);
+    expect(canSetKidFlag(adult, { id: "a", role: "member" }).ok).toBe(false);
+    expect(canSetKidFlag(owner, { id: "o", role: "owner" }).ok).toBe(false);
+    expect(canSetKidFlag(kid, { id: "k2", role: "member" }).ok).toBe(false);
     expect(MESSAGE_LIMIT_PER_MINUTE).toBe(30);
   });
 
