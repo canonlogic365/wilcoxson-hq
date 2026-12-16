@@ -60,6 +60,8 @@ export function Chat() {
   const members = state.profiles.filter((p) => !p.removedAt && p.role !== "hq");
   const present = members.filter((p) => state.onlineIds.includes(p.id));
   const typing = state.typing.filter((item) => item.roomId === room.id);
+  const reminders = state.reminders.filter((r) => r.roomId === room.id && !r.firedAt);
+  const plans = state.plans.filter((plan) => plan.roomId === room.id);
   const reply = messages.find((message) => message.id === replyTo);
 
   async function send(
@@ -108,14 +110,6 @@ export function Chat() {
             Ask HQ
           </button>
         </div>
-        <div className="tools">
-          {state.me && !state.me.isKid ? (
-            <button className="btn" type="button" onClick={() => void store.setHqInRoom(room.id, !state.hqRoomIds.includes(room.id))}>
-              {state.hqRoomIds.includes(room.id) ? "Remove HQ" : "Add HQ"}
-            </button>
-          ) : null}
-          <button className="btn" type="button" onClick={() => setHqOpen(true)}>HQ</button>
-        </div>
       </header>
       <div className="chips" role="group" aria-label="Rooms">
         <RoomForm inputId="mobile-room" />
@@ -134,6 +128,34 @@ export function Chat() {
           </button>
         ))}
       </div>
+      {(reminders.length > 0 || plans.length > 0) && (
+        <details key={room.id} className="room-plans">
+          <summary>Plans and reminders ({plans.length + reminders.length})</summary>
+          {reminders.map((reminder) => (
+            <p className="notice" key={reminder.id}>
+              Reminder set for {new Date(reminder.dueAt).toLocaleString()}: {reminder.body}
+            </p>
+          ))}
+          {plans.map((plan) => (
+            <article className="card plan-card" key={plan.id}>
+              <h3>{plan.title}</h3>
+              {state.planItems
+                .filter((item) => item.planId === plan.id)
+                .sort((a, b) => a.position - b.position)
+                .map((item) => (
+                  <label key={item.id}>
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={(event) => void store.togglePlanItem(item.id, event.target.checked)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+            </article>
+          ))}
+        </details>
+      )}
       <div className="thread" ref={scroller}>
         <div className="timeline">
           {messages.map((message, index) => {
@@ -158,34 +180,6 @@ export function Chat() {
           })}
           {!messages.length ? <p className="empty">This room is quiet. Say hello.</p> : null}
         </div>
-        {messages.map((message, index) => {
-          const previous = messages[index - 1];
-          const showDay = !previous || formatDay(previous.createdAt) !== formatDay(message.createdAt);
-          const sender = state.profiles.find((profile) => profile.id === message.senderId);
-          const next = messages[index + 1];
-          const tail = !next || next.senderId !== message.senderId || formatDay(next.createdAt) !== formatDay(message.createdAt);
-          return (
-            <div key={message.id} className="msg-in">
-              {showDay ? <p className="day">{formatDay(message.createdAt)}</p> : null}
-              <MessageView message={message} sender={sender} mine={message.senderId === state.me?.id} tail={tail} onReply={() => setReplyTo(message.id)} />
-            </div>
-          );
-        })}
-        {!messages.length ? <p className="empty">This room is quiet. Say hello.</p> : null}
-        {state.reminders.filter((reminder) => reminder.roomId === room.id && !reminder.firedAt).map((reminder) => (
-          <p className="notice" key={reminder.id}>Reminder set for {new Date(reminder.dueAt).toLocaleString()}: {reminder.body}</p>
-        ))}
-        {state.plans.filter((plan) => plan.roomId === room.id).map((plan) => (
-          <article className="card plan-card" key={plan.id}>
-            <h3>{plan.title}</h3>
-            {state.planItems.filter((item) => item.planId === plan.id).sort((a, b) => a.position - b.position).map((item) => (
-              <label key={item.id}>
-                <input type="checkbox" checked={item.done} onChange={(event) => void store.togglePlanItem(item.id, event.target.checked)} />
-                <span>{item.label}</span>
-              </label>
-            ))}
-          </article>
-        ))}
       </div>
       {reply ? (
         <p className="replying">
@@ -471,11 +465,9 @@ function HqSheet({ onClose }: { onClose: () => void }) {
   const latestHq = [...state.messages]
     .reverse()
     .find((message) => message.senderId === HQ_PROFILE_ID && message.roomId === state.activeRoomId);
-  async function ask(action: "summarize" | "tasks" | "plan" | "joke" | "trivia" | "ask", value = text) {
-  const latestHq = [...state.messages].reverse().find((message) => message.senderId === HQ_PROFILE_ID && message.roomId === state.activeRoomId);
   async function ask(phrase: string) {
     const roomId = state.activeRoomId;
-    if (!roomId) return;
+    if (!roomId || !phrase.trim()) return;
     setError(null);
     const body = /@hq\b/i.test(phrase) ? phrase : `@HQ ${phrase}`;
     try {
@@ -495,38 +487,23 @@ function HqSheet({ onClose }: { onClose: () => void }) {
           Close
         </button>
       </header>
-      <p>
-        HQ can read every room, including direct messages, so it can help the whole family. Mention @HQ in chat too.
-      </p>
-      {latestHq ? <p className="hq-says">{latestHq.body}</p> : null}
-      {state.usage && state.me?.role === "owner" ? <UsageMeter /> : null}
-      <div className="tools">
-        <button className="btn" type="button" onClick={() => void ask("summarize")}>
-          What did I miss?
+      <p>HQ answers when you mention @HQ in a room it has joined. Questions here are sent to this chat.</p>
+      {state.me && !state.me.isKid && state.activeRoomId && (
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            const id = state.activeRoomId;
+            if (!id) return;
+            setError(null);
+            void store.setHqInRoom(id, !state.hqRoomIds.includes(id)).catch((err: unknown) =>
+              setError(err instanceof Error ? err.message : "Could not update HQ in this room."),
+            );
+          }}
+        >
+          {state.hqRoomIds.includes(state.activeRoomId) ? "Remove HQ" : "Add HQ"}
         </button>
-        <button className="btn" type="button" onClick={() => void ask("tasks")}>
-          Make tasks
-        </button>
-        <button className="btn" type="button" onClick={() => void ask("plan")}>
-          Plan something
-        </button>
-        <button className="btn" type="button" onClick={() => void ask("joke")}>
-          Joke
-        </button>
-        <button className="btn" type="button" onClick={() => void ask("trivia")}>
-          Trivia
-        </button>
-      </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask("ask");
-        }}
-      >
-        <label className="sr" htmlFor="ask-hq">
-          Ask HQ
-        </label>
-      <p>HQ answers only when you write @HQ. It reads the rooms it has joined. An adult can remove it from a room.</p>
+      )}
       {latestHq ? <p className="hq-says">{latestHq.body}</p> : null}
       {state.usage && state.me?.role === "owner" ? <UsageMeter /> : null}
       <div className="tools">

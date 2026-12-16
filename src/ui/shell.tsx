@@ -75,19 +75,13 @@ export function Shell({ route }: { route: Route }) {
           {state.error}
         </p>
       )}
-        <SectionNav className="desk-nav" page={page} />
-        <span className="top-room">{page === "chat" ? currentRoomName(state.rooms, state.activeRoomId, state.profiles, state.me?.id) : page}</span>
-      </header>
-      {state.mode === "demo" ? <p className="banner">{state.demoReason}</p> : null}
       {state.catchup ? (
         <article className="catchup">
           <strong>While you were away</strong>
-          <p>{state.catchup.summary}</p>
+          <p>{state.catchup.summary.replace(/^While you were away:\s*/i, "")}</p>
           <button className="btn" type="button" onClick={() => void store.dismissCatchup()}>Dismiss</button>
         </article>
       ) : null}
-      {state.notice ? <p className="notice">{state.notice}</p> : null}
-      {state.error ? <p className="error">{state.error}</p> : null}
       <div className="body">
         <aside className="rail">
           <h2>Conversations</h2>
@@ -178,7 +172,6 @@ export function Shell({ route }: { route: Route }) {
           </aside>
         )}
       </div>
-      <SectionNav className="tabbar" page={page} />
       <div className="toasts" aria-live="polite">
         {state.toasts.map((toast) => (
           <button
@@ -196,37 +189,5 @@ export function Shell({ route }: { route: Route }) {
       </div>
       <Confetti burst={state.burst} />
     </div>
-  );
-}
-
-function SectionNav({ className, page }: { className: string; page: string }) {
-  return (
-    <nav className={className} aria-label="Sections">
-      <a href="#/chat" aria-current={page === "chat" ? "page" : undefined}>Chat</a>
-      <a href="#/tasks" aria-current={page === "tasks" ? "page" : undefined}>Tasks</a>
-      <a href="#/people" aria-current={page === "people" ? "page" : undefined}>People</a>
-      <a href="#/settings" aria-current={page === "settings" ? "page" : undefined}>You</a>
-    </nav>
-  );
-}
-
-function currentRoomName(rooms: Room[], activeId: string | null, profiles: Profile[], meId: string | undefined) {
-  const room = rooms.find((item) => item.id === activeId) ?? rooms[0];
-  return room ? roomLabel(room, profiles, meId) : "Chat";
-}
-
-function RoomForm() {
-  const store = useStore();
-  return (
-    <form className="new-room" onSubmit={(event) => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const name = String(data.get("name") ?? "");
-      void store.createRoom(name).then(() => { event.currentTarget.reset(); location.hash = "#/chat"; });
-    }}>
-      <label className="sr" htmlFor="room-name">New room</label>
-      <input id="room-name" name="name" placeholder="New room" />
-      <button className="btn" type="submit">Add</button>
-    </form>
   );
 }
